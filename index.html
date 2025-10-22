@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Surge Line</title>
+    <meta http-equiv="Content-type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width,height=device-height, initial-scale=1, maximum-scale=1, user-scalable=0, shrink-to-fit=no, minimal-ui"/>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * { padding: 0; margin: 0; background: #000; font-family: 'Rajdhani', sans-serif; } 
+        canvas { 
+            background: #000; 
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+        }
+    </style>
+	
+	<!-- TinyMusic library for sound -->
+	<script>
+	!function(a,b){"function"==typeof define&&define.amd?define(["exports"],b):b("object"==typeof exports&&"string"!=typeof exports.nodeName?exports:a.TinyMusic={})}(this,function(a){function b(a){var c=a.split(h);this.frequency=b.getFrequency(c[0])||0,this.duration=b.getDuration(c[1])||0}function c(a,b,c){this.ac=a||new AudioContext,this.createFxNodes(),this.tempo=b||120,this.loop=!0,this.smoothing=0,this.staccato=0,this.notes=[],this.push.apply(this,c||[])}var d="B#-C|C#-Db|D|D#-Eb|E-Fb|E#-F|F#-Gb|G|G#-Ab|A|A#-Bb|B-Cb",e=440*Math.pow(Math.pow(2,1/12),-9),f=/^[0-9.]+$/,g=4,h=/\s+/,i=/(\d+)/,j={};d.split("|").forEach(function(a,b){a.split("-").forEach(function(a){j[a]=b})}),b.getFrequency=function(a){var b=a.split(i),c=j[b[0]],d=(b[1]||g)-g,f=e*Math.pow(Math.pow(2,1/12),c);return f*Math.pow(2,d)},b.getDuration=function(a){return f.test(a)?parseFloat(a):a.toLowerCase().split("").reduce(function(a,b){return a+("w"===b?4:"h"===b?2:"q"===b?1:"e"===b?.5:"s"===b?.25:0)},0)},c.prototype.createFxNodes=function(){var a=[["bass",100],["mid",1e3],["treble",2500]],b=this.gain=this.ac.createGain();return a.forEach(function(a,c){c=this[a[0]]=this.ac.createBiquadFilter(),c.type="peaking",c.frequency.value=a[1],b.connect(b=c)}.bind(this)),b.connect(this.ac.destination),this},c.prototype.push=function(){return Array.prototype.forEach.call(arguments,function(a){this.notes.push(a instanceof b?a:new b(a))}.bind(this)),this},c.prototype.createCustomWave=function(a,b){b||(b=a),this.waveType="custom",this.customWave=[new Float32Array(a),new Float32Array(b)]},c.prototype.createOscillator=function(){return this.stop(),this.osc=this.ac.createOscillator(),this.customWave?this.osc.setPeriodicWave(this.ac.createPeriodicWave.apply(this.ac,this.customWave)):this.osc.type=this.waveType||"square",this.osc.connect(this.gain),this},c.prototype.scheduleNote=function(a,b){var c=60/this.tempo*this.notes[a].duration,d=c*(1-(this.staccato||0));return this.setFrequency(this.notes[a].frequency,b),this.smoothing&&this.notes[a].frequency&&this.slide(a,b,d),this.setFrequency(0,b+d),b+c},c.prototype.getNextNote=function(a){return this.notes[a<this.notes.length-1?a+1:0]},c.prototype.getSlideStartDelay=function(a){return a-Math.min(a,60/this.tempo*this.smoothing)},c.prototype.slide=function(a,b,c){var d=this.getNextNote(a),e=this.getSlideStartDelay(c);return this.setFrequency(this.notes[a].frequency,b+e),this.rampFrequency(d.frequency,b+c),this},c.prototype.setFrequency=function(a,b){return this.osc.frequency.setValueAtTime(a,b),this},c.prototype.rampFrequency=function(a,b){return this.osc.frequency.linearRampToValueAtTime(a,b),this},c.prototype.play=function(a){return a="number"==typeof a?a:this.ac.currentTime,this.createOscillator(),this.osc.start(a),this.notes.forEach(function(b,c){a=this.scheduleNote(c,a)}.bind(this)),this.osc.stop(a),this.osc.onended=this.loop?this.play.bind(this,a):null,this},c.prototype.stop=function(){return this.osc&&(this.osc.onended=null,this.osc.disconnect(),this.osc=null),this},a.Note=b,a.Sequence=c});
+	</script>
+</head>
+<body>
+
+	<canvas id="myCanvas" width="480" height="480"></canvas>
+	
+<script>
+
+	var canvas = document.getElementById("myCanvas");
+	var ctx = canvas.getContext("2d");
+	var	scene = null;
+    var mousePos = { x: 0, y: 0 };
+
+	// --- Global Game Variables (from original game) ---
+	var isFirstTime = true;
+	var playerSpeed = {x:0,y:0};
+	var playerDirection = 0;
+	var playerAngle = 0.3;
+	var playerPower = 0;
+	var playerMaxPower = 0;
+	var enemyArr = [];
+	var playerPosArr = [];
+	var player = null;
+	var score = 0;
+	var enemyPassed = 0;
+	var bestScore = localStorage.getItem("com.harsanalif.slip.bestScore");
+	if(bestScore == null) bestScore = 0;
+	var playerState = 'direction'; //direction, charge, move, gameover
+	var enemySpawnLimit = 0;
+	var effectArr = [];
+
+	var playerLimitAlpha = 0;
+	var playerLimitAlphaClose = 0;
+	var backgroundColor = {r:5, g:5, b:5, a:1, isReset:function(){ return this.r == 5 && this.g == 5 && this.b == 5; }};
+
+	var lastTime = 0;
+	var now = 0;
+
+    // --- Utility Functions (from original game) ---
+	function getDeltaTime(){
+		now = Date.now();
+		var delta = now - lastTime;
+		lastTime = now;
+		
+		return delta;
+	}
+
+	function coinSfx(){
+		// Sound
+		f = function(i){
+		  var n=1e4;
+		  var c=n/3;
+		  if (i > n) return null;
+		  var q=Math.pow(t(i,n),2.1);
+		  return (Math.pow(i,3)&(i<c?16:99))?q:-q;
+		}
+
+		// Sound player
+		t=(i,n)=>(n-i)/n;
+		A=new AudioContext()
+		m=A.createBuffer(1,96e3,48e3)
+		b=m.getChannelData(0)
+		for(i=96e3;i--;)b[i]=f(i)
+		s=A.createBufferSource()
+		s.buffer=m
+		s.connect(A.destination)
+		s.start()
+	}
+
+	function deathSfx(){
+		// Sound
+		f = function(i){
+		  var n=5e4;
+		  var n1=1e5;
+		  if (i > n) return null;
+		  i=Math.pow(i,1-Math.sin(i/n1))*5.3;
+		  var x=Math.sin(i/30+Math.sin(i/1500));
+		  return Math.pow(x,9)*t(i,n);
+		}
+
+		// Sound player
+		t=(i,n)=>(n-i)/n;
+		A=new AudioContext()
+		m=A.createBuffer(1,96e3,48e3)
+		b=m.getChannelData(0)
+		for(i=96e3;i--;)b[i]=f(i)
+		s=A.createBufferSource()
+		s.buffer=m
+		s.connect(A.destination)
+		s.start()
+	}
+
+	function launchSfx(){
+		// Sound
+		f = function(i){
+		  i=i*1.5;
+		  var n = 2e4;
+		  if (i>n) return null;
+		  return ((Math.pow(i,1.055)&128)?1:-1)*Math.pow(t(i,n),2);
+		}
+
+		// Sound player
+		t=(i,n)=>(n-i)/n;
+		A=new AudioContext()
+		m=A.createBuffer(1,96e3,48e3)
+		b=m.getChannelData(0)
+		for(i=96e3;i--;)b[i]=f(i)
+		s=A.createBufferSource()
+		s.buffer=m
+		s.connect(A.destination)
+		s.start()
+	}
+
+	function isCollide(entity1, entity2){
+		var pos1 = entity1.pos;
+		var pos2 = entity2.pos;
+		var difX = pos1.x - pos2.x;
+		var difY = pos1.y - pos2.y;
+		
+		var distance = Math.sqrt(difX*difX + difY*difY);
+		return distance <= (entity1.radius + entity2.radius - 4);
+	}
+
+	function isClose(entity1, entity2){
+		var pos1 = entity1.pos;
+		var pos2 = entity2.pos;
+		var difX = pos1.x - pos2.x;
+		var difY = pos1.y - pos2.y;
+		
+		var distance = Math.sqrt(difX*difX + difY*difY);
+		var entityDistance = (entity1.radius + entity2.radius);
+		return distance > entityDistance && distance <= entityDistance+20;
+	}
+
+	function easeOutSine(x) {
+	  return Math.sin((x * Math.PI) / 2);
+	}
+    
+    // --- Main Menu Scene (Retained) ---
+    class MainMenu {
+        constructor() {
+            this.playButton = { x: canvas.width * 0.5, y: canvas.height * 0.5, width: 180, height: 60, hover: false };
+            this.howToPlayButton = { x: canvas.width * 0.5, y: this.playButton.y + 80, width: 180, height: 50, hover: false };
+            this.showHowToPlay = false;
+        }
+        init() {}
+        update() {
+            this.playButton.hover = this.isMouseOver(this.playButton);
+            this.howToPlayButton.hover = this.isMouseOver(this.howToPlayButton);
+        }
+        isMouseOver(button) {
+            return mousePos.x > button.x - button.width / 2 && mousePos.x < button.x + button.width / 2 &&
+                   mousePos.y > button.y - button.height / 2 && mousePos.y < button.y + button.height / 2;
+        }
+        draw() {
+            // Title
+            ctx.font = "bold 80px Rajdhani";
+            ctx.fillStyle = "#FFFFFF";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.shadowColor = "#00f6ff";
+            ctx.shadowBlur = 20;
+            ctx.fillText("SURGE LINE", canvas.width * 0.5, canvas.height * 0.25);
+            ctx.shadowBlur = 0;
+            
+            // Play Button
+            this.drawButton(this.playButton, "PLAY");
+
+            // How to Play Button
+            this.drawButton(this.howToPlayButton, "HOW TO PLAY");
+
+            // Credits
+            ctx.font = "16px Rajdhani";
+            ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+            ctx.fillText("Made By Abdullah Bhatti", canvas.width * 0.5, canvas.height - 30);
+
+            // How to Play Modal
+            if (this.showHowToPlay) {
+                this.drawModal();
+            }
+        }
+        drawButton(button, text) {
+            ctx.strokeStyle = button.hover ? "#00f6ff" : "#FFFFFF";
+            ctx.fillStyle = button.hover ? "rgba(0, 246, 255, 0.1)" : "transparent";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.rect(button.x - button.width / 2, button.y - button.height / 2, button.width, button.height);
+            ctx.stroke();
+            ctx.fill();
+
+            ctx.font = "bold 24px Rajdhani";
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillText(text, button.x, button.y);
+        }
+        drawModal() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.85)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = "white";
+            ctx.textAlign = "center";
+            
+            ctx.font = "bold 36px Rajdhani";
+            ctx.fillText("INSTRUCTIONS", canvas.width/2, 80);
+            
+            ctx.textAlign = "left";
+            ctx.font = "bold 22px Rajdhani";
+            ctx.fillText("CONTROLS", 60, 140);
+            ctx.font = "18px Rajdhani";
+            ctx.fillText("• HOLD mouse button or finger to charge your surge.", 60, 170);
+            ctx.fillText("• RELEASE to launch in the aimed direction.", 60, 195);
+
+            ctx.font = "bold 22px Rajdhani";
+            ctx.fillText("OBJECTIVE", 60, 245);
+            ctx.font = "18px Rajdhani";
+            ctx.fillText("• DODGE the red corrupted security nodes.", 60, 275);
+            ctx.fillText("• Pass CLOSE to nodes for bonus points.", 60, 300);
+
+            ctx.font = "bold 22px Rajdhani";
+            ctx.fillText("GAME CONCEPT", 60, 375);
+             ctx.font = "18px Rajdhani";
+            ctx.fillText("You are a surge of energy in a hazardous digital void.", 60, 405);
+            ctx.fillText("Use controlled momentum to survive as long as possible.", 60, 430);
+
+            ctx.font = "bold 20px Rajdhani";
+            ctx.textAlign = "center";
+            ctx.fillText("CLICK ANYWHERE TO CLOSE", canvas.width/2, canvas.height - 60);
+        }
+        onPointerDown(e) {
+            if(this.showHowToPlay) {
+                this.showHowToPlay = false;
+                return;
+            }
+            if (this.isMouseOver(this.playButton)) {
+                changeScene(new IntroScene());
+            } else if (this.isMouseOver(this.howToPlayButton)) {
+                this.showHowToPlay = true;
+            }
+        }
+        onPointerUp(e) {}
+        end() {}
+    }
+    
+    // --- Intro Story Scene (Retained) ---
+    class IntroScene {
+        constructor() {
+            this.storyText = "In the digital expanse, you are a lone data-stream. A rogue signal.\n\nYour path is blocked by corrupted security nodes.\n\nYou must surge forward, find the line, and escape the system...\n\nbefore you're erased.";
+            this.displayText = "";
+            this.charIndex = 0;
+            this.timer = 0;
+            this.alpha = 0;
+            this.state = 'fade-in-text'; // fade-in-text, typing, waiting, fade-out
+        }
+        init() {}
+        update() {
+            let delta = getDeltaTime(); // This scene needs delta time
+            this.timer += delta;
+
+            switch(this.state) {
+                case 'fade-in-text':
+                    this.alpha = Math.min(1, this.alpha + 0.02 * (delta/16.67));
+                    if (this.alpha >= 1) this.state = 'typing';
+                    break;
+                case 'typing':
+                    if (this.timer > 20 && this.charIndex < this.storyText.length) {
+                        this.displayText += this.storyText[this.charIndex];
+                        this.charIndex++;
+                        this.timer = 0;
+                    }
+                    if (this.charIndex >= this.storyText.length) {
+                        this.timer = 0;
+                        this.state = 'waiting';
+                    }
+                    break;
+                case 'waiting':
+                    if (this.timer > 2000) { // Wait 2 seconds
+                        this.state = 'fade-out';
+                    }
+                    break;
+                case 'fade-out':
+                    this.alpha = Math.max(0, this.alpha - 0.02 * (delta/16.67));
+                    if (this.alpha <= 0) {
+                        changeScene(new Games());
+                    }
+                    break;
+            }
+        }
+        draw() {
+            ctx.save();
+            ctx.globalAlpha = this.alpha;
+            ctx.font = "20px Rajdhani";
+            ctx.fillStyle = "#FFFFFF";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            
+            const lines = this.displayText.split('\n');
+            let y = canvas.height * 0.5 - (lines.length -1) * 15;
+            for (const line of lines) {
+                ctx.fillText(line, canvas.width / 2, y);
+                y += 30;
+            }
+            
+            if (this.state === 'waiting') {
+                ctx.font = "bold 18px Rajdhani";
+                ctx.fillStyle = `rgba(255, 255, 255, ${Math.abs(Math.sin(this.timer/500))})`;
+                ctx.fillText("GET READY...", canvas.width/2, canvas.height - 80);
+            }
+
+            ctx.restore();
+        }
+        onPointerDown(e) {
+            if(this.state === 'typing' || this.state === 'waiting') {
+                 this.state = 'fade-out';
+                 this.timer = 0;
+            }
+        }
+        onPointerUp(e) {}
+        end() {}
+    }
+
+
+	// Music sequence for gameplay (from original game)
+    var ac = new AudioContext();
+	var tempo = 120;
+	var sequence = new TinyMusic.Sequence( ac, tempo, [
+	  'C3 w', 'D3 e', 'E3 e', 'F3 e', 'G3 q', 'E3 e', 'C3 h',
+	  'C4 q', 'E4 e', 'D4 e', 'C4 e', 'G3 h'
+	]);
+	sequence.gain.gain.value = 0.1;
+	sequence.loop = true;
+
+
+	// --- Original Gameplay Logic ---
+	class Games {
+		constructor(){
+			
+		}
+		init(){
+			score = 0;
+			enemyPassed = 0;
+			playerDirection = 0;
+			playerPower = 0;
+			playerMaxPower = 0;
+			enemySpawnLimit = canvas.height*-0.8;
+			playerState = "direction";
+			isFirstTime = true;
+			
+			player = new Entity(5, canvas.width/2, canvas.height-100);
+			enemyArr = [];
+			for(var i=0;i<50;i++){
+				var enemy = new Entity(6+Math.random()*2, Math.random()*canvas.width, Math.random()*canvas.height*1.5 - canvas.height*0.8);
+				enemy.isPassed = false;
+				enemy.isClose = false;
+				enemyArr.push(enemy);
+			}
+			playerPosArr = [];
+			for(var i=0;i<10;i++){
+				playerPosArr.push({pos:{x:player.pos.x, y:player.pos.y}, radius:player.radius});
+			}
+			
+			sequence.play();
+		}
+		update(){
+			var delta = getDeltaTime();
+			
+			if(playerState == "direction"){
+				playerDirection += playerAngle*delta;
+				if(playerDirection < - 90 || playerDirection > 90){
+					if(playerDirection < -90) playerDirection = -90;
+					else if(playerDirection > 90) playerDirection = 90;
+					
+					playerAngle *= -1;
+				}
+			}else if(playerState == "charge"){
+				playerPower += playerAngle*delta;
+				if(playerPower < 0 || playerPower > 100){
+					if(playerPower < 0) playerPower = 0;
+					else if(playerPower > 100) playerPower = 100;
+					
+					playerAngle *= -1;
+				}
+			}else if(playerState == "move"){
+				
+				playerPower -= Math.abs(0.1)*delta*0.5;
+				
+				var coef = easeOutSine(playerPower/playerMaxPower);
+				
+				var angle = ((playerDirection-90)*Math.PI/180);
+				var moveX = Math.cos(angle)*2*coef;
+				var moveY = -Math.sin(angle)*2*coef;
+				
+				enemySpawnLimit += moveY;
+				
+				player.pos.x += moveX;
+				if(player.pos.x < player.radius) player.pos.x = player.radius;
+				else if(player.pos.x > canvas.width-player.radius) player.pos.x = canvas.width-player.radius;
+				
+				for(var i = playerPosArr.length-1;i>=0;i--){
+					if(i == 0){
+						playerPosArr[i].pos.x = player.pos.x;
+						playerPosArr[i].pos.y = player.pos.y;
+						playerPosArr[i].radius = player.radius;
+					}else{
+						playerPosArr[i].pos.x = playerPosArr[i-1].pos.x;
+						playerPosArr[i].pos.y = playerPosArr[i-1].pos.y+moveY*(i/10);
+						playerPosArr[i].radius = playerPosArr[i-1].radius;
+					}
+				}
+				
+				for(var i=0;i<enemyArr.length;i++){
+					enemyArr[i].pos.y += moveY;
+					
+					if(enemyArr[i].pos.y > canvas.height*1.2){
+						enemyArr[i].radius = 6+Math.random()*2;
+						enemyArr[i].pos.x = Math.random()*canvas.width;
+						enemyArr[i].pos.y = enemySpawnLimit;
+						enemyArr[i].isPassed = false;
+						enemyArr[i].isClose = false;
+						enemySpawnLimit -= (12 + Math.random()*8);
+					}else if(enemyArr[i].pos.y > player.pos.y && enemyArr[i].isPassed == false){
+						enemyArr[i].isPassed = true;
+						coinSfx();
+						
+						if(isClose(player, enemyArr[i]) && enemyArr[i].isClose == false){
+							enemyArr[i].isClose = true;
+							score+=5;
+							playerLimitAlphaClose = 1;
+						}else{
+							score+=1;
+							playerLimitAlpha = 1;
+						}
+						
+						enemyPassed++;
+						if(enemyPassed % 15 == 0){
+							player.radius++;
+						}
+					}
+				}
+				
+				//Check collision
+				for(var i=enemyArr.length-1;i>=0;i--){
+					if(isCollide(player, enemyArr[i])){
+						playerState = "gameover";
+						sequence.stop();
+						deathSfx();
+						backgroundColor.r=254;
+						backgroundColor.g=20;
+						backgroundColor.b=20;
+						
+						if(score > bestScore){
+							bestScore = score;
+							localStorage.setItem("com.harsanalif.slip.bestScore",bestScore);
+						}
+					}
+				}
+				
+				if(playerPower <= 0){
+					playerPower = 0;
+					playerState = "direction";
+				}
+			}
+			
+			if(backgroundColor.isReset() == false){
+				if(backgroundColor.r > 5) backgroundColor.r-=2;
+				else if(backgroundColor.r < 5) backgroundColor.r = 5;
+				if(backgroundColor.g > 5) backgroundColor.g-=2;
+				else if(backgroundColor.g < 5) backgroundColor.g = 5;
+				if(backgroundColor.b > 5) backgroundColor.b-=2;
+				else if(backgroundColor.b < 5) backgroundColor.b = 5;
+			}
+			
+			if(playerLimitAlpha > 0){
+				playerLimitAlpha -= 0.03*delta;
+				if(playerLimitAlpha < 0) playerLimitAlpha = 0;
+			}
+			
+			if(playerLimitAlphaClose > 0){
+				playerLimitAlphaClose -= 0.02*playerLimitAlphaClose;
+				if(playerLimitAlphaClose < 0) playerLimitAlphaClose = 0;
+			}
+		}
+		draw(){
+			ctx.font = "16px Courier";
+			ctx.fillStyle = "#FFFFFF";
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			for(var i=0;i<enemyArr.length;i++){
+				if(enemyArr[i].isPassed) this.drawEntityEnemy(enemyArr[i], "#0095DD");
+				else this.drawEntityEnemy(enemyArr[i], "#DD0000");
+				
+				if(enemyArr[i].isClose){
+					ctx.globalAlpha = playerLimitAlphaClose;
+					ctx.fillText("CLOSE! +5", enemyArr[i].pos.x, enemyArr[i].pos.y-20);
+					ctx.globalAlpha = 1;
+				}
+			}
+			
+			if(playerState == "direction"){
+				ctx.save();
+				ctx.closePath();
+				ctx.translate(player.pos.x, player.pos.y);
+				ctx.rotate((playerDirection-90)*Math.PI/180);
+				ctx.beginPath();
+				ctx.rect(0, -3, 100, 6);
+				ctx.fillStyle = "#ffffff";
+				ctx.fill();
+				ctx.restore();
+				
+				if(isFirstTime){
+					ctx.font = "20px Courier";
+					ctx.fillStyle = "#FFFFFF";
+					ctx.textAlign = "center";
+					ctx.textBaseline = "middle";
+					ctx.fillText("HOLD DOWN TO START CHARGING", canvas.width*0.5, canvas.height*0.1);
+				}
+			}else if(playerState == "charge"){
+				ctx.save();
+				ctx.closePath();
+				ctx.translate(player.pos.x, player.pos.y);
+				ctx.rotate((playerDirection-90)*Math.PI/180);
+				ctx.beginPath();
+				ctx.rect(0, -3, 100, 6);
+				ctx.fillStyle = "#777777";
+				ctx.fill();
+				ctx.beginPath();
+				ctx.rect(0, -3, playerPower, 6);
+				ctx.fillStyle = "#ffffff";
+				ctx.fill();
+				ctx.restore();
+				
+				if(isFirstTime){
+					ctx.font = "20px Courier";
+					ctx.fillStyle = "#FFFFFF";
+					ctx.textAlign = "center";
+					ctx.textBaseline = "middle";
+					ctx.fillText("RELEASE TO MOVE", canvas.width*0.5, canvas.height*0.1);
+				}
+			}
+			
+			ctx.save();
+			ctx.globalAlpha = playerLimitAlpha;
+			ctx.beginPath();
+			ctx.rect(0, player.pos.y-2, canvas.width, 4);
+			ctx.fillStyle = "#0095DD";
+			ctx.fill();
+			ctx.restore();
+			ctx.save();
+			ctx.globalAlpha = playerLimitAlphaClose;
+			ctx.beginPath();
+			ctx.rect(0, player.pos.y-4, canvas.width, 8);
+			ctx.fillStyle = "#ffffff";
+			ctx.fill();
+			ctx.restore();
+			
+			this.drawEntity(player, "#0095DD");
+			for(var i = playerPosArr.length-1;i>=0;i--){
+				ctx.globalAlpha = 1-(i/playerPosArr.length);
+				this.drawEntity(playerPosArr[i], "#0095DD");
+			}
+			ctx.globalAlpha = 1;
+			
+			if(playerState == "gameover"){
+				ctx.beginPath();
+				ctx.rect(0, 0, canvas.width, canvas.height);
+				ctx.fillStyle = "#000000";
+				ctx.globalAlpha = 0.75;
+				ctx.fill();
+				ctx.globalAlpha = 1;
+				
+				ctx.font = "60px Courier";
+				ctx.fillStyle = "#FF0000";
+				ctx.fillText("GAME OVER", canvas.width*0.5, canvas.height*0.5);
+				
+				ctx.font = "30px Courier";
+				ctx.fillStyle = "#FFFFFF";
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.fillText("SCORE: "+score, canvas.width*0.5, canvas.height*0.675);
+				
+				ctx.font = "24px Courier";
+				ctx.fillStyle = "#FFFFFF";
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.fillText("BEST SCORE: "+bestScore, canvas.width*0.5, canvas.height*0.6);
+			}else{
+				ctx.font = "20px Courier";
+				ctx.fillStyle = "#FFFFFF";
+				ctx.textAlign = "center";
+				ctx.textBaseline = "middle";
+				ctx.fillText("SCORE: "+score, canvas.width*0.5, canvas.height*0.95);
+			}
+		}
+		onPointerDown(e){
+			if(playerState == "direction"){
+				playerState = "charge";
+			}else if(playerState == "gameover"){
+				changeScene(new MainMenu()); // MODIFIED: Return to main menu instead of old title
+			}
+		}
+		onPointerUp(e){
+			if(playerState == "charge"){
+				playerMaxPower = playerPower;
+				playerState = "move";
+				launchSfx();
+				isFirstTime = false;
+			}
+		}
+		end(){
+			backgroundColor.r = 5;
+			backgroundColor.g = 5;
+			backgroundColor.b = 5;
+		}
+		drawEntity(entity, color){
+			ctx.beginPath();
+			ctx.arc(entity.pos.x, entity.pos.y, entity.radius, 0, Math.PI*2);
+			ctx.fillStyle = color;
+			ctx.fill();
+			ctx.closePath();
+		}
+		drawEntityEnemy(entity, color){
+			ctx.beginPath();
+			ctx.moveTo(entity.pos.x, entity.pos.y-entity.radius);
+			ctx.lineTo(entity.pos.x+entity.radius, entity.pos.y);
+			ctx.lineTo(entity.pos.x, entity.pos.y+entity.radius);
+			ctx.lineTo(entity.pos.x-entity.radius, entity.pos.y);
+			ctx.lineTo(entity.pos.x, entity.pos.y-entity.radius);
+			ctx.fillStyle = color;
+			ctx.fill();
+			ctx.closePath();
+		}
+	}
+
+	class Entity{
+		constructor(radius, posX, posY){
+			this.radius = radius;
+			this.pos = {x:posX, y:posY};
+		}
+	}
+
+	class Effect{
+		constructor(posX, posY, text){
+			this.alpha = 1;
+			this.text = text;
+			this.pos = {x:posX, y:posY};
+		}
+	}
+    
+    // --- Event Listeners ---
+	document.addEventListener("touchstart", (e) => { e.preventDefault(); mouseDownHandler(e.touches[0]); }, { passive: false });
+	document.addEventListener("touchend", (e) => { e.preventDefault(); mouseUpHandler(e.changedTouches[0]); }, { passive: false });
+	document.addEventListener("mousedown", mouseDownHandler, false);
+	document.addEventListener("mouseup", mouseUpHandler, false);
+    document.addEventListener("mousemove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mousePos.x = e.clientX - rect.left;
+        mousePos.y = e.clientY - rect.top;
+    }, false);
+
+
+	function mouseDownHandler(e) {
+		scene.onPointerDown(e);
+	}
+	function mouseUpHandler(e) {
+		scene.onPointerUp(e);
+	}
+	
+	function changeScene(newScene){
+		if(scene) scene.end();
+		scene = newScene;
+		scene.init();
+	}
+
+    function update() {
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		ctx.fillStyle = `rgba(${backgroundColor.r}, ${backgroundColor.g}, ${backgroundColor.b}, ${backgroundColor.a})`;
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+	
+		scene.update();
+		scene.draw();
+		
+		requestAnimationFrame(update);
+    }
+
+	changeScene(new MainMenu());
+    lastTime = Date.now();
+    update();
+	
+</script>
+
+</body>
+</html>
+
